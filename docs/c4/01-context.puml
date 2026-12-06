@@ -1,0 +1,17 @@
+@startuml 01-context
+!include <C4/C4_Context>
+
+title Echo-бот: System Context (C4, уровень 1)
+
+LAYOUT_TOP_DOWN()
+
+Person(user, "Пользователь Telegram", "Пишет боту текстовые сообщения")
+System(bot, "Echo-бот", "Повторяет присланный текст с префиксом «I repeat after you:»")
+System_Ext(telegram, "Telegram", "Мессенджер и Bot API: доставляет сообщения между пользователем и ботом")
+
+Rel(user, telegram, "Пишет боту и читает ответы")
+Rel(telegram, bot, "Передаёт новые сообщения", "Webhook, HTTPS")
+Rel(bot, telegram, "Регистрирует вебхук, отправляет ответы", "Bot API, HTTPS")
+
+SHOW_LEGEND()
+@enduml

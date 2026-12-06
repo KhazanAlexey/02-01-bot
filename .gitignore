@@ -1,0 +1,17 @@
+node_modules/
+
+.env
+.env.*
+!.env.example
+
+*.pem
+*.key
+credentials.json
+service-account*.json
+
+.serena/
+.superpowers/
+
+.idea/*.iml
+.idea/modules.xml
+.idea/vcs.xml

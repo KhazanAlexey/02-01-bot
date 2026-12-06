@@ -1,0 +1,22 @@
+{
+  "name": "hono-simple-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.mjs",
+  "packageManager": "pnpm@12.18.0",
+  "scripts": {
+    "start": "node --env-file=.env src/index.mjs",
+    "dev": "node --env-file=.env --watch src/index.mjs",
+    "debug": "node --env-file=.env --watch --inspect src/index.mjs",
+    "test": "node --test",
+    "tunnel": "cloudflared tunnel --protocol http2 --url http://127.0.0.1:3000"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "hono": "^4.13.23"
+  }
+}

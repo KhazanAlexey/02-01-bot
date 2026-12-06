@@ -1,0 +1,26 @@
+@startuml UC_StartBot
+title Сценарий — Познакомиться с возможностями бота
+
+actor "Пользователь" as user
+participant "Telegram-бот" as system
+
+== Запуск бота ==
+
+user -> system : Отправляет /start
+activate system
+
+alt В профиле Telegram указано имя
+    system --> user : "👋 Привет, <имя>! Я умею конвертировать валюты\nи показывать погоду.\nПопробуй, например:\n/convert 100 USD EUR\n/weather Минск"
+else Имя в профиле отсутствует
+    system --> user : "👋 Привет! Я умею конвертировать валюты\nи показывать погоду.\nПопробуй, например:\n/convert 100 USD EUR\n/weather Минск"
+end
+
+deactivate system
+
+note right of system
+    Регистр команды не важен.
+    В группе команда может содержать
+    суффикс с именем бота.
+end note
+
+@enduml

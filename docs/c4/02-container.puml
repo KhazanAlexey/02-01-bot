@@ -1,0 +1,22 @@
+@startuml 02-container
+!include <C4/C4_Container>
+
+title Echo-бот: Containers (C4, уровень 2)
+
+LAYOUT_TOP_DOWN()
+
+Person(user, "Пользователь Telegram", "Пишет боту текстовые сообщения")
+System_Ext(telegram, "Telegram", "Мессенджер и Bot API")
+
+' Контейнер один: базы данных, очереди и фронтенда в проекте нет.
+' cloudflared — инфраструктура доставки, он показан на deployment-диаграмме.
+System_Boundary(bot, "Echo-бот") {
+    Container(backend, "Backend-приложение", "Node.js 20+, Hono, @hono/node-server", "Принимает вебхуки Telegram и через 5 секунд отвечает эхо-сообщением. Данные не хранит")
+}
+
+Rel(user, telegram, "Пишет боту и читает ответы")
+Rel(telegram, backend, "POST /telegram/webhook", "JSON, HTTPS")
+Rel(backend, telegram, "setWebhook при старте, sendMessage для ответа", "JSON, HTTPS")
+
+SHOW_LEGEND()
+@enduml
