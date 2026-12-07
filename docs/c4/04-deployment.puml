@@ -1,12 +1,20 @@
 @startuml 04-deployment
 !include <C4/C4_Deployment>
 
-title Echo-бот: Deployment (локальный запуск через Cloudflare Tunnel)
+title Telegram-бот: Deployment (локальный запуск через Cloudflare Tunnel)
 
 LAYOUT_TOP_DOWN()
 
 Deployment_Node(telegramCloud, "Telegram Cloud", "Инфраструктура Telegram") {
     System_Ext(telegram, "Telegram Bot API", "api.telegram.org")
+}
+
+Deployment_Node(frankfurterCloud, "Frankfurter Cloud", "Внешний сервис курсов валют") {
+    System_Ext(frankfurter, "Frankfurter API", "api.frankfurter.dev")
+}
+
+Deployment_Node(weatherCloud, "WeatherAPI Cloud", "Внешний сервис погоды") {
+    System_Ext(weatherApi, "WeatherAPI.com", "api.weatherapi.com")
 }
 
 Deployment_Node(cloudflareCloud, "Cloudflare", "Инфраструктура Cloudflare") {
@@ -15,7 +23,7 @@ Deployment_Node(cloudflareCloud, "Cloudflare", "Инфраструктура Clo
 
 Deployment_Node(devMachine, "Машина разработчика", "Локальный компьютер") {
     Deployment_Node(cloudflaredProcess, "Процесс cloudflared", "pnpm tunnel")
-    Deployment_Node(nodeProcess, "Процесс Node.js 20+", "pnpm start, переменные из .env") {
+    Deployment_Node(nodeProcess, "Процесс Node.js 20+", "pnpm start; токены, секрет вебхука и ключ WeatherAPI из .env") {
         Container(backend, "Backend-приложение", "Hono, @hono/node-server", "Слушает PORT, по умолчанию 3000")
     }
 }
@@ -24,6 +32,8 @@ Rel(telegram, quickTunnel, "POST /telegram/webhook", "HTTPS")
 Rel(quickTunnel, cloudflaredProcess, "Передаёт запрос по туннелю, который открыл cloudflared", "HTTP/2, TLS")
 Rel(cloudflaredProcess, backend, "Проксирует на 127.0.0.1:3000", "HTTP")
 Rel(backend, telegram, "setWebhook, sendMessage (минуя туннель)", "HTTPS")
+Rel(backend, frankfurter, "Запрашивает курс валют", "HTTPS")
+Rel(backend, weatherApi, "Запрашивает текущую погоду с API-ключом", "HTTPS")
 
 SHOW_LEGEND()
 @enduml
