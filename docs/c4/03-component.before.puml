@@ -1,0 +1,57 @@
+@startuml 03-component
+!include <C4/C4_Component>
+
+title Backend-приложение: Components (C4, уровень 3)
+
+LAYOUT_TOP_DOWN()
+
+System_Ext(telegram, "Telegram", "Мессенджер и Bot API")
+System_Ext(frankfurter, "Frankfurter", "REST API курсов валют")
+System_Ext(weatherApi, "WeatherAPI.com", "REST API текущей погоды")
+
+Container_Boundary(backend, "Backend-приложение") {
+    Component(entryPoint, "Точка входа", "src/index.mjs, @hono/node-server", "Запускает HTTP-сервер и регистрирует вебхук")
+
+    Boundary(presentationLayer, "src/presentation", "слой") {
+        Component(httpApp, "httpApp", "Hono", "Монтирует роутеры, обрабатывает 404 и 500")
+        Component(webhookRouter, "telegramWebhookRouter", "Hono-роутер", "Проверяет секрет вебхука, разбирает Telegram Update и маршрутизирует сообщения по команде")
+    }
+
+    Boundary(applicationLayer, "src/application", "слой") {
+        Component(startUseCase, "startCommandUseCase", "JS-объект", "Формирует приветствие с именем пользователя и примерами команд")
+        Component(convertUseCase, "convertCurrencyUseCase", "JS-объект", "Проверяет параметры, конвертирует сумму и формирует ответ с курсом")
+        Component(weatherUseCase, "weatherCommandUseCase", "JS-объект", "Проверяет город и формирует ответ с текущей погодой")
+        Component(defaultUseCase, "unrecognizedMessageUseCase", "JS-объект", "Формирует подсказку со списком доступных команд")
+    }
+
+    Boundary(adaptersLayer, "src/adapters", "слой") {
+        Component(apiClient, "telegramApiClient", "JS-объект, fetch", "Вызывает Bot API, бросает Error при ok: false")
+        Component(exchangeClient, "frankfurterApiClient", "JS-объект, fetch", "Получает курс валют и различает неизвестную валюту и сбой сервиса")
+        Component(weatherClient, "weatherApiClient", "JS-объект, fetch", "Получает текущую погоду и различает неизвестный город и сбой сервиса")
+    }
+}
+
+' src/config.mjs не показан: это общий объект обязательной конфигурации
+' из переменных окружения, включая токены Telegram, секрет вебхука и ключ WeatherAPI.
+' Его напрямую импортируют использующие конфигурацию модули.
+
+Rel(telegram, httpApp, "POST /telegram/webhook", "JSON, HTTPS")
+Rel(entryPoint, httpApp, "Передаёт httpApp.fetch в serve()")
+Rel(entryPoint, apiClient, "setWebhook(url, secretToken)")
+Rel(httpApp, webhookRouter, "Маршрутизирует запросы /telegram")
+Rel(webhookRouter, startUseCase, "execute: chatId, firstName")
+Rel(webhookRouter, convertUseCase, "execute: chatId, command arguments")
+Rel(webhookRouter, weatherUseCase, "execute: chatId, city")
+Rel(webhookRouter, defaultUseCase, "execute: chatId")
+Rel(startUseCase, apiClient, "sendMessage(chatId, text)")
+Rel(convertUseCase, exchangeClient, "getRate(from, to)")
+Rel(convertUseCase, apiClient, "sendMessage(chatId, text)")
+Rel(weatherUseCase, weatherClient, "getCurrentWeather(city)")
+Rel(weatherUseCase, apiClient, "sendMessage(chatId, text)")
+Rel(defaultUseCase, apiClient, "sendMessage(chatId, text)")
+Rel(apiClient, telegram, "setWebhook, sendMessage", "JSON, HTTPS")
+Rel(exchangeClient, frankfurter, "GET /v2/rate/{from}/{to}", "JSON, HTTPS")
+Rel(weatherClient, weatherApi, "GET /v1/current.json?key=…&q=…&lang=ru", "JSON, HTTPS")
+
+SHOW_LEGEND()
+@enduml

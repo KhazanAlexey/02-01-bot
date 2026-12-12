@@ -1,0 +1,42 @@
+@startuml 03-component-start-help
+!include <C4/C4_Component>
+
+title Backend-приложение: Components (C4, уровень 3) — /start и подсказка по командам
+
+LAYOUT_TOP_DOWN()
+
+System_Ext(telegram, "Telegram", "Мессенджер и Bot API")
+
+Container_Boundary(backend, "Backend-приложение") {
+    Boundary(presentationLayer, "src/presentation", "слой") {
+        Component(webhookRouter, "telegramWebhookRouter", "Hono-роутер", "Проверяет секрет вебхука, разбирает Telegram Update и маршрутизирует сообщения по команде")
+    }
+
+    Boundary(applicationLayer, "src/application", "слой") {
+        Component(startUseCase, "startGreetingUseCase", "JS-объект", "Отправляет приветствие пользователю")
+        Component(defaultUseCase, "unrecognizedMessageUseCase", "JS-объект", "Отправляет подсказку по командам")
+    }
+
+    Boundary(presentersLayer, "src/presentation/*-presenter.mjs", "слой presentation") {
+        Component(startPresenter, "startGreetingPresenter", "JS-объект", "Текст приветствия с именем пользователя и примерами команд")
+        Component(defaultPresenter, "unrecognizedMessagePresenter", "JS-объект", "Текст подсказки со списком доступных команд")
+    }
+
+    Boundary(adaptersLayer, "src/adapters", "слой") {
+        Component(apiClient, "telegramApiClient", "JS-объект, fetch", "Вызывает Bot API, бросает Error при ok: false")
+    }
+}
+
+' Сценарии с одинаковой структурой: внешних API нет, use case берёт текст у presenter'а и отправляет его.
+' Use case'ы импортируют presenter'ы напрямую — временное исключение из направления зависимостей (см. AGENTS.md).
+
+Rel(webhookRouter, startUseCase, "/start → execute: chatId, firstName")
+Rel(webhookRouter, defaultUseCase, "остальное → execute: chatId")
+Rel(startUseCase, startPresenter, "greeting(firstName) → text")
+Rel(defaultUseCase, defaultPresenter, "hint() → text")
+Rel(startUseCase, apiClient, "sendMessage(chatId, text)")
+Rel(defaultUseCase, apiClient, "sendMessage(chatId, text)")
+Rel(apiClient, telegram, "sendMessage", "JSON, HTTPS")
+
+SHOW_LEGEND()
+@enduml
