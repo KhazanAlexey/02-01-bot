@@ -9,6 +9,7 @@ const requiredEnvironment = {
     TELEGRAM_TOKEN: "test-telegram-token",
     WEBHOOK_SECRET: "test-webhook-secret",
     WEBHOOK_URL: "https://example.test",
+    WEATHER_API_KEY: "test-weather-api-key",
 };
 
 const importConfig = (environment) => spawnSync(

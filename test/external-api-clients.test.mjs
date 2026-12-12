@@ -1,0 +1,175 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+process.env.TELEGRAM_TOKEN = "test-telegram-token";
+process.env.WEBHOOK_SECRET = "test-webhook-secret";
+process.env.WEBHOOK_URL = "https://example.test";
+process.env.WEATHER_API_KEY = "weather key";
+
+const {frankfurterApiClient} = await import("../src/adapters/frankfurter-api-client.mjs");
+const {weatherApiClient} = await import("../src/adapters/weather-api-client.mjs");
+
+const originalFetch = globalThis.fetch;
+
+test.afterEach(() => {
+    globalThis.fetch = originalFetch;
+});
+
+test("Frankfurter returns the documented rate and normalizes currency codes", async () => {
+    let requestedUrl;
+    globalThis.fetch = async (url) => {
+        requestedUrl = url;
+        return new Response(JSON.stringify({
+            date: "2026-11-10",
+            base: "USD",
+            quote: "EUR",
+            rate: 0.89318,
+        }), {status: 200});
+    };
+
+    const result = await frankfurterApiClient.getRate("usd", "eur");
+
+    assert.equal(requestedUrl, "https://api.frankfurter.dev/v2/rate/usd/eur");
+    assert.deepEqual(result, {
+        date: "2026-11-10",
+        base: "USD",
+        quote: "EUR",
+        rate: 0.89318,
+    });
+});
+
+test("Frankfurter identifies an unknown currency", async () => {
+    globalThis.fetch = async () => new Response(JSON.stringify({
+        status: 422,
+        message: "invalid currency: XXX",
+    }), {status: 422});
+
+    await assert.rejects(
+        frankfurterApiClient.getRate("USD", "XXX"),
+        (error) => error.code === "UNKNOWN_CURRENCY",
+    );
+});
+
+test("Frankfurter does not classify an undocumented 422 payload as an unknown currency", async () => {
+    globalThis.fetch = async () => new Response(JSON.stringify({
+        status: 422,
+        message: "rate cannot be calculated",
+    }), {status: 422});
+
+    await assert.rejects(
+        frankfurterApiClient.getRate("USD", "EUR"),
+        (error) => error.message === "Frankfurter service unavailable"
+            && error.code === undefined,
+    );
+});
+
+test("Frankfurter rejects an incomplete successful response", async () => {
+    globalThis.fetch = async () => new Response(JSON.stringify({rate: 0.89318}), {status: 200});
+
+    await assert.rejects(
+        frankfurterApiClient.getRate("USD", "EUR"),
+        /Frankfurter service unavailable/,
+    );
+});
+
+test("Frankfurter hides provider failures behind a service error", async () => {
+    globalThis.fetch = async () => new Response("Bad gateway", {status: 502});
+
+    await assert.rejects(
+        frankfurterApiClient.getRate("USD", "EUR"),
+        (error) => error.message === "Frankfurter service unavailable" && error.code === undefined,
+    );
+});
+
+test("WeatherAPI requests Russian current weather, encodes the city and key, and flattens the response", async () => {
+    let requestedUrl;
+    const payload = {
+        location: {name: "New York", country: "United States", localtime: "2026-11-11 08:30"},
+        current: {
+            temp_c: 9,
+            feelslike_c: 7.1,
+            condition: {text: "Облачно"},
+            wind_kph: 11.2,
+            humidity: 70,
+        },
+    };
+    globalThis.fetch = async (url) => {
+        requestedUrl = url;
+        return new Response(JSON.stringify(payload), {status: 200});
+    };
+
+    const result = await weatherApiClient.getCurrentWeather("New York");
+
+    assert.equal(
+        requestedUrl,
+        "https://api.weatherapi.com/v1/current.json?key=weather+key&q=New+York&lang=ru",
+    );
+    assert.deepEqual(result, {
+        city: "New York",
+        country: "United States",
+        localTime: "2026-11-11 08:30",
+        description: "Облачно",
+        temperatureC: 9,
+        feelsLikeC: 7.1,
+        windKph: 11.2,
+        humidity: 70,
+    });
+});
+
+test("WeatherAPI identifies a city that was not found", async () => {
+    globalThis.fetch = async () => new Response(JSON.stringify({
+        error: {code: 1006, message: "No matching location found."},
+    }), {status: 400});
+
+    await assert.rejects(
+        weatherApiClient.getCurrentWeather("Nowhereville"),
+        (error) => error.code === "CITY_NOT_FOUND",
+    );
+});
+
+test("WeatherAPI rejects an incomplete successful response", async () => {
+    globalThis.fetch = async () => new Response(JSON.stringify({
+        location: {name: "Minsk"},
+        current: {temp_c: 3},
+    }), {status: 200});
+
+    await assert.rejects(
+        weatherApiClient.getCurrentWeather("Minsk"),
+        /Weather service unavailable/,
+    );
+});
+
+test("WeatherAPI treats invalid credentials as service unavailability without exposing the key", async () => {
+    globalThis.fetch = async () => new Response(JSON.stringify({
+        error: {code: 2006, message: "API key provided is invalid"},
+    }), {status: 401});
+
+    await assert.rejects(
+        weatherApiClient.getCurrentWeather("Minsk"),
+        (error) => error.message === "Weather service unavailable"
+            && !error.message.includes(process.env.WEATHER_API_KEY),
+    );
+});
+
+for (const [status, code] of [
+    [401, 1002],
+    [400, 1003],
+    [400, 1005],
+    [403, 2007],
+    [403, 2008],
+    [403, 2009],
+    [429, 2012],
+    [400, 9999],
+]) {
+    test(`WeatherAPI maps HTTP ${status} / code ${code} to service unavailability`, async () => {
+        globalThis.fetch = async () => new Response(JSON.stringify({
+            error: {code, message: "provider error"},
+        }), {status});
+
+        await assert.rejects(
+            weatherApiClient.getCurrentWeather("Minsk"),
+            (error) => error.message === "Weather service unavailable"
+                && error.code === undefined,
+        );
+    });
+}
