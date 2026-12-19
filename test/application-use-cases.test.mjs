@@ -3,7 +3,7 @@ import test from "node:test";
 
 process.env.TELEGRAM_TOKEN = "test-telegram-token";
 process.env.WEBHOOK_SECRET = "test-webhook-secret";
-process.env.WEBHOOK_URL = "https://example.test";
+process.env.PUBLIC_URL = "https://example.test";
 process.env.WEATHER_API_KEY = "test-weather-api-key";
 
 const {telegramApiClient} = await import("../src/adapters/telegram-api-client.mjs");

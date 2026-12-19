@@ -18,7 +18,7 @@ Deployment_Node(weatherCloud, "WeatherAPI Cloud", "Внешний сервис �
 }
 
 Deployment_Node(cloudflareCloud, "Cloudflare", "Инфраструктура Cloudflare") {
-    Deployment_Node(quickTunnel, "Quick Tunnel", "Публичный HTTPS-адрес из WEBHOOK_URL")
+    Deployment_Node(quickTunnel, "Quick Tunnel", "Публичный HTTPS-адрес из PUBLIC_URL")
 }
 
 Deployment_Node(devMachine, "Машина разработчика", "Локальный компьютер") {

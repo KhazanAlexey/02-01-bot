@@ -23,7 +23,7 @@
 
 - Запуск без `TELEGRAM_TOKEN` должен завершаться понятной ошибкой без раскрытия других переменных.
 - Запуск без `WEBHOOK_SECRET` должен завершаться понятной ошибкой до регистрации webhook.
-- Запуск без `WEBHOOK_URL` должен завершаться понятной ошибкой вместо формирования URL с `undefined`.
+- Запуск без `PUBLIC_URL` должен завершаться понятной ошибкой вместо формирования URL с `undefined`.
 - Относительные импорты после переноса в `src/` должны разрешаться без ссылок на `token.mjs`.
 - pnpm frozen install должен воспроизводиться только из `pnpm-lock.yaml`, без `package-lock.json`.
 
@@ -44,12 +44,12 @@
 - Modify: `src/adapters/telegram-api-client.mjs`
 
 **Interfaces:**
-- Consumes: `TELEGRAM_TOKEN`, `WEBHOOK_SECRET`, `WEBHOOK_URL`, optional `PORT` from `process.env`.
+- Consumes: `TELEGRAM_TOKEN`, `WEBHOOK_SECRET`, `PUBLIC_URL`, optional `PORT` from `process.env`.
 - Produces: entrypoint `src/index.mjs`; unchanged layer imports under `src/`; `.env.example` containing variable names with empty values.
 
 - [ ] **Step 1: Add ignore rules and the environment template**
 
-Add `.env`, `.env.*`, `!.env.example`, `*.pem`, `*.key`, `credentials.json`, `service-account*.json`, `node_modules/`, `.serena/`, and IDE-local files to `.gitignore`. Add empty `TELEGRAM_TOKEN=`, `WEBHOOK_SECRET=`, `WEBHOOK_URL=`, and `PORT=3000` entries to `.env.example`.
+Add `.env`, `.env.*`, `!.env.example`, `*.pem`, `*.key`, `credentials.json`, `service-account*.json`, `node_modules/`, `.serena/`, and IDE-local files to `.gitignore`. Add empty `TELEGRAM_TOKEN=`, `WEBHOOK_SECRET=`, `PUBLIC_URL=`, and `PORT=3000` entries to `.env.example`.
 
 - [ ] **Step 2: Move the runtime modules under `src/` and remove the placeholder**
 

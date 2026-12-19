@@ -8,7 +8,7 @@ const configModuleUrl = pathToFileURL(resolve("src/config.mjs")).href;
 const requiredEnvironment = {
     TELEGRAM_TOKEN: "test-telegram-token",
     WEBHOOK_SECRET: "test-webhook-secret",
-    WEBHOOK_URL: "https://example.test",
+    PUBLIC_URL: "https://example.test",
     WEATHER_API_KEY: "test-weather-api-key",
 };
 
