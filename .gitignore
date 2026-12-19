@@ -15,3 +15,5 @@ service-account*.json
 .idea/*.iml
 .idea/modules.xml
 .idea/vcs.xml
+
+.DS_Store

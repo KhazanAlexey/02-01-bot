@@ -7,6 +7,10 @@ services:
     buildCommand: pnpm install --frozen-lockfile
     # Secret File is mounted at /etc/secrets/ (and in the service root) but is not loaded into the process env: pass it with --env-file
     startCommand: node --env-file=/etc/secrets/.env src/index.mjs
+    buildFilter:
+      ignoredPaths:
+        - docs/**
+        - "*.md"
     envVars:
       # Keep the Node version in YAML: do not delete it in the dashboard
       - key: NODE_VERSION

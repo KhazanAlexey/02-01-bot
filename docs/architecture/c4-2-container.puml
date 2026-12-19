@@ -12,9 +12,9 @@ System_Ext(frankfurter, "Frankfurter", "REST API курсов валют, api.fr
 System_Ext(weather_api, "WeatherAPI.com", "REST API текущей погоды, api.weatherapi.com")
 
 ' Контейнер один: бот не хранит данные, базы, очередей и фронтенда нет.
-' Туннель cloudflared — инфраструктура доставки, его место на deployment-диаграмме.
+' Production-хостинг относится к supplementary deployment-view и не показан на C2.
 System_Boundary(bot, "Telegram-бот") {
-    Container(backend, "Backend бота", "Node.js 20+, Hono, @hono/node-server", "Принимает вебхуки Telegram, проверяет секрет, маршрутизирует команды, обращается к сервисам курсов и погоды и отправляет ответы")
+    Container(backend, "Backend бота", "Node.js >=20, Hono 4, @hono/node-server 2", "Принимает вебхуки Telegram, проверяет секрет, маршрутизирует команды, обращается к сервисам курсов и погоды и отправляет ответы")
 }
 
 Rel(user, telegram, "Отправляет команды и читает ответы")

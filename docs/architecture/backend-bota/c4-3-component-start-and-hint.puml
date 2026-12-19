@@ -1,0 +1,40 @@
+@startuml C4_Component_BackendBota_StartAndHint
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title Component Diagram — Backend бота: /start и ответ по умолчанию
+
+LAYOUT_TOP_DOWN()
+
+System_Ext(telegram, "Telegram", "Мессенджер и Bot API")
+
+Container_Boundary(backend, "Backend бота — Node.js >=20, Hono 4") {
+    Boundary(webhook_mod, "Приём вебхука", "Module") {
+        Component(webhook_router, "Роутер вебхука Telegram", "Hono Router", "src/presentation/telegram-webhook-router.mjs: проверяет секрет, разбирает Update и аргументы команды, запускает use case без await")
+    }
+
+    Boundary(use_cases_mod, "Сценарии команд", "Module") {
+        Component(start_use_case, "Start Greeting Use Case", "JavaScript Module (object literal)", "Отправляет приветствие пользователю")
+        Component(hint_use_case, "Unrecognized Message Use Case", "JavaScript Module (object literal)", "Отвечает на непонятное сообщение списком команд")
+    }
+
+    Boundary(presenters_mod, "Формирование ответов", "Module") {
+        Component(start_presenter, "Start Greeting Presenter", "JavaScript Module (object literal)", "Текст приветствия с именем и примерами /convert и /weather")
+        Component(hint_presenter, "Unrecognized Message Presenter", "JavaScript Module (object literal)", "Текст «Рад буду помочь, выбери команду» со списком /convert и /weather")
+    }
+
+    Boundary(adapters_mod, "Интеграции", "Module") {
+        Component(telegram_client, "Telegram API Client", "JavaScript Module, fetch", "Вызывает Bot API (setWebhook, sendMessage), бросает Error при ok: false")
+    }
+}
+
+Rel(telegram, webhook_router, "POST /telegram/webhook", "JSON/HTTPS")
+Rel(webhook_router, start_use_case, "/start → execute({chatId, firstName})")
+Rel(webhook_router, hint_use_case, "Иначе → execute({chatId})")
+Rel(start_use_case, start_presenter, "greeting(firstName)")
+Rel(hint_use_case, hint_presenter, "hint()")
+Rel(start_use_case, telegram_client, "sendMessage(chatId, text)")
+Rel(hint_use_case, telegram_client, "sendMessage(chatId, text)")
+Rel(telegram_client, telegram, "sendMessage", "JSON/HTTPS")
+
+SHOW_LEGEND()
+@enduml

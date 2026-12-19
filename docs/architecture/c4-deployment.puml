@@ -1,0 +1,26 @@
+@startuml C4_Deployment_Production
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Deployment.puml
+
+title Deployment Diagram — Telegram-бот (production)
+
+LAYOUT_TOP_DOWN()
+
+System_Ext(telegram, "Telegram", "Мессенджер и Bot API, api.telegram.org")
+System_Ext(frankfurter, "Frankfurter", "REST API курсов валют, api.frankfurter.dev")
+System_Ext(weather_api, "WeatherAPI.com", "REST API текущей погоды, api.weatherapi.com")
+
+Deployment_Node(render_cloud, "Render Cloud", "Managed PaaS") {
+    Deployment_Node(web_service, "Web Service ask-me-bot", "Render Web Service, free plan; публичный HTTPS endpoint") {
+        Deployment_Node(node_runtime, "Node.js 24 runtime", "NODE_VERSION=24; секреты и PUBLIC_URL задаются вне репозитория") {
+            Container(backend, "Backend бота", "Node.js 24, Hono 4, @hono/node-server 2", "Запускается из src/index.mjs, принимает webhook и выполняет сценарии команд")
+        }
+    }
+}
+
+Rel(telegram, backend, "POST /telegram/webhook с секретным токеном", "JSON/HTTPS")
+Rel(backend, telegram, "setWebhook при старте, sendMessage для ответа", "JSON/HTTPS")
+Rel(backend, frankfurter, "GET /v2/rate/{from}/{to}", "JSON/HTTPS")
+Rel(backend, weather_api, "GET /v1/current.json?key=…&q=…&lang=ru", "JSON/HTTPS")
+
+SHOW_LEGEND()
+@enduml
