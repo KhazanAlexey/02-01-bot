@@ -1,0 +1,76 @@
+@startuml C4_Component_BackendBota
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title Component Diagram — Backend бота
+
+LAYOUT_TOP_DOWN()
+
+System_Ext(telegram, "Telegram", "Мессенджер и Bot API")
+System_Ext(frankfurter, "Frankfurter", "REST API курсов валют")
+System_Ext(weather_api, "WeatherAPI.com", "REST API текущей погоды")
+
+' Модули сгруппированы по фичам (сценариям команд), а не по слоям.
+' Use case импортирует свой presenter напрямую — временное исключение из направления зависимостей (см. AGENTS.md).
+Container_Boundary(backend, "Backend бота — Node.js 20+, Hono") {
+    Boundary(webhook_mod, "Приём вебхука", "Module") {
+        Component(entry_point, "Точка входа", "Node.js ES Module, @hono/node-server", "src/index.mjs: запускает HTTP-сервер и регистрирует вебхук в Telegram")
+        Component(http_app, "HTTP-приложение", "Hono App", "src/presentation/http-app.mjs: монтирует роутеры под /telegram, отвечает 404 и 500")
+        Component(webhook_router, "Роутер вебхука Telegram", "Hono Router", "src/presentation/telegram-webhook-router.mjs: проверяет секрет, разбирает Update и аргументы команды, запускает use case без await")
+    }
+
+    Boundary(start_mod, "Приветствие /start", "Module") {
+        Component(start_use_case, "Start Greeting Use Case", "JavaScript Module (object literal)", "Отправляет приветствие пользователю")
+        Component(start_presenter, "Start Greeting Presenter", "JavaScript Module (object literal)", "Текст приветствия с именем и примерами /convert и /weather")
+    }
+
+    Boundary(convert_mod, "Конвертация /convert", "Module") {
+        Component(convert_use_case, "Convert Currency Use Case", "JavaScript Module (object literal)", "Проверяет сумму и коды валют, получает курс и выбирает ответ: результат, неизвестная валюта, сервис недоступен")
+        Component(convert_presenter, "Convert Currency Presenter", "JavaScript Module (object literal)", "Тексты результата конвертации, ошибок и подсказки формата")
+        Component(frankfurter_client, "Frankfurter API Client", "JavaScript Module, fetch", "Возвращает {date, rate}; при HTTP 422 бросает Error с code UNKNOWN_CURRENCY")
+    }
+
+    Boundary(weather_mod, "Погода /weather", "Module") {
+        Component(weather_use_case, "Get Weather Use Case", "JavaScript Module (object literal)", "Проверяет город, получает погоду и выбирает ответ: погода, город не найден, сервис недоступен")
+        Component(weather_presenter, "Get Weather Presenter", "JavaScript Module (object literal)", "Тексты погоды, ошибок и подсказки формата")
+        Component(weather_client, "Weather API Client", "JavaScript Module, fetch", "Возвращает плоский объект погоды; при коде 1006 бросает Error с code CITY_NOT_FOUND")
+    }
+
+    Boundary(hint_mod, "Подсказка по командам", "Module") {
+        Component(hint_use_case, "Unrecognized Message Use Case", "JavaScript Module (object literal)", "Отвечает на непонятное сообщение списком команд")
+        Component(hint_presenter, "Unrecognized Message Presenter", "JavaScript Module (object literal)", "Текст «Рад буду помочь, выбери команду» со списком /convert и /weather")
+    }
+
+    Boundary(telegram_mod, "Интеграция с Telegram", "Module") {
+        Component(telegram_client, "Telegram API Client", "JavaScript Module, fetch", "Вызывает Bot API (setWebhook, sendMessage), бросает Error при ok: false")
+    }
+}
+
+Rel(telegram, http_app, "POST /telegram/webhook", "JSON/HTTPS")
+Rel(entry_point, http_app, "Передаёт httpApp.fetch в serve()")
+Rel(entry_point, telegram_client, "setWebhook(url, secret)")
+Rel(http_app, webhook_router, "route('/telegram')")
+
+Rel(webhook_router, start_use_case, "/start → execute({chatId, firstName})")
+Rel(webhook_router, convert_use_case, "/convert → execute({chatId, amount, from, to})")
+Rel(webhook_router, weather_use_case, "/weather → execute({chatId, city})")
+Rel(webhook_router, hint_use_case, "иначе → execute({chatId})")
+
+Rel(start_use_case, start_presenter, "greeting(firstName)")
+Rel(convert_use_case, convert_presenter, "converted / unknownCurrency / ratesUnavailable / …")
+Rel(weather_use_case, weather_presenter, "weather / cityNotFound / weatherUnavailable / …")
+Rel(hint_use_case, hint_presenter, "hint()")
+
+Rel(convert_use_case, frankfurter_client, "getRate(from, to)")
+Rel(weather_use_case, weather_client, "getCurrentWeather(city)")
+
+Rel(start_use_case, telegram_client, "sendMessage(chatId, text)")
+Rel(convert_use_case, telegram_client, "sendMessage(chatId, text)")
+Rel(weather_use_case, telegram_client, "sendMessage(chatId, text)")
+Rel(hint_use_case, telegram_client, "sendMessage(chatId, text)")
+
+Rel(frankfurter_client, frankfurter, "GET /v2/rate/{from}/{to}", "JSON/HTTPS")
+Rel(weather_client, weather_api, "GET /v1/current.json", "JSON/HTTPS")
+Rel(telegram_client, telegram, "setWebhook, sendMessage", "JSON/HTTPS")
+
+SHOW_LEGEND()
+@enduml

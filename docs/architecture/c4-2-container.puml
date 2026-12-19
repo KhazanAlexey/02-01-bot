@@ -1,0 +1,27 @@
+@startuml C4_Container
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+title Container Diagram — Telegram-бот: конвертер валют и погода
+
+LAYOUT_TOP_DOWN()
+
+Person(user, "Пользователь Telegram", "Пишет боту команды /start, /convert, /weather или произвольный текст")
+
+System_Ext(telegram, "Telegram", "Мессенджер и Bot API")
+System_Ext(frankfurter, "Frankfurter", "REST API курсов валют, api.frankfurter.dev")
+System_Ext(weather_api, "WeatherAPI.com", "REST API текущей погоды, api.weatherapi.com")
+
+' Контейнер один: бот не хранит данные, базы, очередей и фронтенда нет.
+' Туннель cloudflared — инфраструктура доставки, его место на deployment-диаграмме.
+System_Boundary(bot, "Telegram-бот") {
+    Container(backend, "Backend бота", "Node.js 20+, Hono, @hono/node-server", "Принимает вебхуки Telegram, проверяет секрет, маршрутизирует команды, обращается к сервисам курсов и погоды и отправляет ответы")
+}
+
+Rel(user, telegram, "Отправляет команды и читает ответы")
+Rel(telegram, backend, "POST /telegram/webhook с секретным токеном", "JSON/HTTPS")
+Rel(backend, telegram, "setWebhook при старте, sendMessage для ответа", "JSON/HTTPS")
+Rel(backend, frankfurter, "GET /v2/rate/{from}/{to}", "JSON/HTTPS")
+Rel(backend, weather_api, "GET /v1/current.json?key=…&q=…&lang=ru", "JSON/HTTPS")
+
+SHOW_LEGEND()
+@enduml
