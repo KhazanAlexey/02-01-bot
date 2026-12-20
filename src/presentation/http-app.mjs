@@ -5,6 +5,8 @@ import {telegramWebhookRouter} from "./telegram-webhook-router.mjs";
 export const httpApp = new Hono();
 
 // Под-роутеры монтируются по префиксу: POST /telegram/webhook
+httpApp.get("/health", (c) => c.json({status: "ok"}));
+
 httpApp.route("/telegram", telegramWebhookRouter);
 
 httpApp.notFound((c) => c.json({error: "Not Found -) "}, 404));
