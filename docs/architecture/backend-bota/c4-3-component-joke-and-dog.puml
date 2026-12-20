@@ -6,7 +6,7 @@ title Component Diagram — Backend бота: /joke и /dog
 LAYOUT_TOP_DOWN()
 
 System_Ext(telegram, "Telegram", "Мессенджер и Bot API")
-System_Ext(joke_api, "icanhazdadjoke", "REST API случайных шуток")
+System_Ext(joke_api, "JokeAPI", "REST API случайных шуток по категориям")
 System_Ext(dog_api, "Dog CEO", "REST API фотографий собак")
 
 Container_Boundary(backend, "Backend бота — Node.js >=20, Hono 4") {
@@ -15,32 +15,32 @@ Container_Boundary(backend, "Backend бота — Node.js >=20, Hono 4") {
     }
 
     Boundary(use_cases_mod, "Сценарии команд", "Module") {
-        Component(joke_use_case, "Joke Use Case", "JavaScript Module (object literal)", "Получает случайную шутку и отправляет её или сообщение о недоступности сервиса")
+        Component(joke_use_case, "Joke Use Case", "JavaScript Module (object literal)", "Получает шутку из категории (по умолчанию Any) и отправляет её, сообщение «нет шуток в категории» или о недоступности сервиса")
         Component(dog_use_case, "Dog Use Case", "JavaScript Module (object literal)", "Получает URL случайной фотографии собаки и отправляет фото или сообщение о недоступности сервиса")
     }
 
     Boundary(presenters_mod, "Формирование ответов", "Module") {
-        Component(joke_presenter, "Joke Presenter", "JavaScript Module (object literal)", "Тексты случайной шутки и недоступности сервиса")
+        Component(joke_presenter, "Joke Presenter", "JavaScript Module (object literal)", "Тексты шутки (одна или две части), отсутствия шуток в категории со списком категорий и недоступности сервиса")
         Component(dog_presenter, "Dog Presenter", "JavaScript Module (object literal)", "Подпись к фотографии собаки и текст недоступности сервиса")
     }
 
     Boundary(adapters_mod, "Интеграции", "Module") {
         Component(telegram_client, "Telegram API Client", "JavaScript Module, fetch", "Вызывает Bot API (setWebhook, sendMessage, sendPhoto), бросает Error при ok: false")
-        Component(joke_client, "Joke API Client", "JavaScript Module, fetch", "Возвращает строку шутки; скрывает ошибки провайдера за Error")
+        Component(joke_client, "Joke API Client", "JavaScript Module, fetch", "Возвращает {text, punchline?}; code 106 → JOKE_NOT_FOUND, прочие ошибки — Error")
         Component(dog_client, "Dog API Client", "JavaScript Module, fetch", "Возвращает проверенный HTTP(S) URL фотографии; скрывает ошибки провайдера за Error")
     }
 }
 
 Rel(telegram, webhook_router, "POST /telegram/webhook", "JSON/HTTPS")
-Rel(webhook_router, joke_use_case, "/joke → execute({chatId})")
+Rel(webhook_router, joke_use_case, "/joke [категория] → execute({chatId, category})")
 Rel(webhook_router, dog_use_case, "/dog → execute({chatId})")
-Rel(joke_use_case, joke_presenter, "joke / jokeUnavailable")
+Rel(joke_use_case, joke_presenter, "joke / jokeNotFound / jokeUnavailable")
 Rel(dog_use_case, dog_presenter, "dog / dogUnavailable")
-Rel(joke_use_case, joke_client, "getRandomJoke()")
+Rel(joke_use_case, joke_client, "getRandomJoke(category)")
 Rel(dog_use_case, dog_client, "getRandomImage()")
 Rel(joke_use_case, telegram_client, "sendMessage(chatId, text)")
 Rel(dog_use_case, telegram_client, "sendPhoto при успехе; sendMessage при ошибке")
-Rel(joke_client, joke_api, "GET /", "JSON/HTTPS")
+Rel(joke_client, joke_api, "GET /joke/{категория}?safe-mode", "JSON/HTTPS")
 Rel(dog_client, dog_api, "GET /api/breeds/image/random", "JSON/HTTPS")
 Rel(telegram_client, telegram, "sendMessage, sendPhoto", "JSON/HTTPS")
 

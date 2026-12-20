@@ -109,16 +109,23 @@ test("routes weather and keeps every word in the city name", async () => {
     }]);
 });
 
-for (const [text, name] of [
-    ["/Joke@MyBot", "joke"],
-    ["/DOG@MyBot", "dog"],
-]) {
-    test(`routes ${text} without arguments`, async () => {
-        await postUpdate({message: {chat: {id: 4}, text}});
+test("routes /dog without arguments", async () => {
+    await postUpdate({message: {chat: {id: 4}, text: "/DOG@MyBot"}});
 
-        assert.deepEqual(calls, [{name, input: {chatId: 4}}]);
-    });
-}
+    assert.deepEqual(calls, [{name: "dog", input: {chatId: 4}}]);
+});
+
+test("routes /joke without a category", async () => {
+    await postUpdate({message: {chat: {id: 4}, text: "/Joke@MyBot"}});
+
+    assert.deepEqual(calls, [{name: "joke", input: {chatId: 4, category: undefined}}]);
+});
+
+test("routes /joke with a category", async () => {
+    await postUpdate({message: {chat: {id: 4}, text: "/joke   Programming"}});
+
+    assert.deepEqual(calls, [{name: "joke", input: {chatId: 4, category: "Programming"}}]);
+});
 
 test("routes ordinary text, unknown commands, and non-text messages to help", async (t) => {
     for (const message of [

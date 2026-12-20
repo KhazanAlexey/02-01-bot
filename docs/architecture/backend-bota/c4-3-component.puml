@@ -8,7 +8,7 @@ LAYOUT_TOP_DOWN()
 System_Ext(telegram, "Telegram", "Мессенджер и Bot API")
 System_Ext(frankfurter, "Frankfurter", "REST API курсов валют")
 System_Ext(weather_api, "WeatherAPI.com", "REST API текущей погоды")
-System_Ext(joke_api, "icanhazdadjoke", "REST API случайных шуток")
+System_Ext(joke_api, "JokeAPI", "REST API случайных шуток по категориям")
 System_Ext(dog_api, "Dog CEO", "REST API фотографий собак")
 
 ' Детальные связи use case → presenter / adapter показаны на сценарных C3-диаграммах рядом с этим файлом.
@@ -23,7 +23,7 @@ Container_Boundary(backend, "Backend бота — Node.js >=20, Hono 4") {
         Component(start_use_case, "Start Greeting Use Case", "JavaScript Module (object literal)", "Отправляет приветствие пользователю")
         Component(convert_use_case, "Convert Currency Use Case", "JavaScript Module (object literal)", "Проверяет сумму и коды валют, получает курс и выбирает ответ: результат, неизвестная валюта, сервис недоступен")
         Component(weather_use_case, "Get Weather Use Case", "JavaScript Module (object literal)", "Проверяет город, получает погоду и выбирает ответ: погода, город не найден, сервис недоступен")
-        Component(joke_use_case, "Joke Use Case", "JavaScript Module (object literal)", "Получает случайную шутку и отправляет её или сообщение о недоступности сервиса")
+        Component(joke_use_case, "Joke Use Case", "JavaScript Module (object literal)", "Получает шутку из категории (по умолчанию Any) и отправляет её, сообщение «нет шуток в категории» или о недоступности сервиса")
         Component(dog_use_case, "Dog Use Case", "JavaScript Module (object literal)", "Получает URL случайной фотографии собаки и отправляет фото или сообщение о недоступности сервиса")
         Component(hint_use_case, "Unrecognized Message Use Case", "JavaScript Module (object literal)", "Отвечает на непонятное сообщение списком команд")
     }
@@ -32,16 +32,16 @@ Container_Boundary(backend, "Backend бота — Node.js >=20, Hono 4") {
         Component(start_presenter, "Start Greeting Presenter", "JavaScript Module (object literal)", "Текст приветствия с именем и примерами /convert, /weather, /joke и /dog")
         Component(convert_presenter, "Convert Currency Presenter", "JavaScript Module (object literal)", "Тексты результата конвертации, ошибок и подсказки формата")
         Component(weather_presenter, "Get Weather Presenter", "JavaScript Module (object literal)", "Тексты погоды, ошибок и подсказки формата")
-        Component(joke_presenter, "Joke Presenter", "JavaScript Module (object literal)", "Тексты случайной шутки и недоступности сервиса")
+        Component(joke_presenter, "Joke Presenter", "JavaScript Module (object literal)", "Тексты шутки (одна или две части), отсутствия шуток в категории со списком категорий и недоступности сервиса")
         Component(dog_presenter, "Dog Presenter", "JavaScript Module (object literal)", "Подпись к фотографии собаки и текст недоступности сервиса")
-        Component(hint_presenter, "Unrecognized Message Presenter", "JavaScript Module (object literal)", "Текст «Рад буду помочь, выбери команду» со списком /convert, /weather, /joke и /dog")
+        Component(hint_presenter, "Unrecognized Message Presenter", "JavaScript Module (object literal)", "Текст «Рад буду помочь, выбери команду» со списком /convert, /weather, /joke [категория] и /dog")
     }
 
     Boundary(adapters_mod, "Интеграции", "Module") {
         Component(telegram_client, "Telegram API Client", "JavaScript Module, fetch", "Вызывает Bot API (setWebhook, sendMessage, sendPhoto), бросает Error при ok: false")
         Component(frankfurter_client, "Frankfurter API Client", "JavaScript Module, fetch", "Возвращает {date, rate}; при HTTP 422 бросает Error с code UNKNOWN_CURRENCY")
         Component(weather_client, "Weather API Client", "JavaScript Module, fetch", "Возвращает плоский объект погоды; при коде 1006 бросает Error с code CITY_NOT_FOUND")
-        Component(joke_client, "Joke API Client", "JavaScript Module, fetch", "Возвращает строку шутки; скрывает ошибки провайдера за Error")
+        Component(joke_client, "Joke API Client", "JavaScript Module, fetch", "Возвращает {text, punchline?}; code 106 → JOKE_NOT_FOUND, прочие ошибки — Error")
         Component(dog_client, "Dog API Client", "JavaScript Module, fetch", "Возвращает проверенный HTTP(S) URL фотографии; скрывает ошибки провайдера за Error")
     }
 
@@ -71,14 +71,14 @@ Rel(http_app, webhook_router, "route('/telegram')")
 Rel(webhook_router, start_use_case, "/start")
 Rel(webhook_router, convert_use_case, "/convert")
 Rel(webhook_router, weather_use_case, "/weather")
-Rel(webhook_router, joke_use_case, "/joke")
+Rel(webhook_router, joke_use_case, "/joke [категория]")
 Rel(webhook_router, dog_use_case, "/dog")
 Rel(webhook_router, hint_use_case, "Иначе")
 
 Rel(entry_point, telegram_client, "setWebhook(url, secret)")
 Rel(frankfurter_client, frankfurter, "GET /v2/rate/{from}/{to}", "JSON/HTTPS")
 Rel(weather_client, weather_api, "GET /v1/current.json", "JSON/HTTPS")
-Rel(joke_client, joke_api, "GET /", "JSON/HTTPS")
+Rel(joke_client, joke_api, "GET /joke/{категория}?safe-mode", "JSON/HTTPS")
 Rel(dog_client, dog_api, "GET /api/breeds/image/random", "JSON/HTTPS")
 Rel(telegram_client, telegram, "setWebhook, sendMessage, sendPhoto", "JSON/HTTPS")
 
@@ -86,7 +86,6 @@ Rel(entry_point, config, "Читает PUBLIC_URL, WEBHOOK_SECRET и PORT")
 Rel(webhook_router, config, "Проверяет WEBHOOK_SECRET")
 Rel(telegram_client, config, "Читает TELEGRAM_TOKEN")
 Rel(weather_client, config, "Читает WEATHER_API_KEY")
-Rel(joke_client, config, "Читает PUBLIC_URL для User-Agent")
 
 SHOW_LEGEND()
 @enduml

@@ -41,31 +41,73 @@ test("Frankfurter returns the documented rate and normalizes currency codes", as
     });
 });
 
-test("icanhazdadjoke requests JSON with an identifying user agent and returns the joke", async () => {
-    let request;
-    globalThis.fetch = async (url, options) => {
-        request = {url, options};
+test("JokeAPI requests a safe joke from the category and returns a single-part joke", async () => {
+    let requestedUrl;
+    globalThis.fetch = async (url) => {
+        requestedUrl = url;
         return new Response(JSON.stringify({
-            id: "R7UfaahVfFd",
-            joke: "My dog used to chase people on a bike.",
-            status: 200,
+            error: false,
+            category: "Programming",
+            type: "single",
+            joke: "There are 10 kinds of people.",
+            safe: true,
         }), {status: 200});
     };
 
-    const result = await jokeApiClient.getRandomJoke();
+    const result = await jokeApiClient.getRandomJoke("Programming");
 
-    assert.equal(request.url, "https://icanhazdadjoke.com/");
-    assert.deepEqual(request.options.headers, {
-        Accept: "application/json",
-        "User-Agent": "02-01-bot (https://example.test)",
-    });
-    assert.equal(result, "My dog used to chase people on a bike.");
+    assert.equal(requestedUrl, "https://v2.jokeapi.dev/joke/Programming?safe-mode");
+    assert.deepEqual(result, {text: "There are 10 kinds of people."});
 });
 
-test("icanhazdadjoke rejects malformed successful responses", async () => {
-    globalThis.fetch = async () => new Response(JSON.stringify({status: 200}), {status: 200});
+test("JokeAPI returns setup and delivery of a two-part joke", async () => {
+    globalThis.fetch = async () => new Response(JSON.stringify({
+        error: false,
+        type: "twopart",
+        setup: "What did the cell say?",
+        delivery: "Mitosis.",
+    }), {status: 200});
 
-    await assert.rejects(jokeApiClient.getRandomJoke(), /Joke service unavailable/);
+    const result = await jokeApiClient.getRandomJoke("Any");
+
+    assert.deepEqual(result, {text: "What did the cell say?", punchline: "Mitosis."});
+});
+
+test("JokeAPI escapes the category in the path", async () => {
+    let requestedUrl;
+    globalThis.fetch = async (url) => {
+        requestedUrl = url;
+        return new Response(JSON.stringify({error: false, type: "single", joke: "A joke"}), {status: 200});
+    };
+
+    await jokeApiClient.getRandomJoke("../info");
+
+    assert.equal(requestedUrl, "https://v2.jokeapi.dev/joke/..%2Finfo?safe-mode");
+});
+
+test("JokeAPI classifies no matching joke as JOKE_NOT_FOUND", async () => {
+    globalThis.fetch = async () => new Response(JSON.stringify({
+        error: true,
+        internalError: false,
+        code: 106,
+        message: "No matching joke found",
+    }), {status: 400});
+
+    await assert.rejects(jokeApiClient.getRandomJoke("Foo"), {code: "JOKE_NOT_FOUND"});
+});
+
+test("JokeAPI rejects other errors and malformed successful responses", async (t) => {
+    for (const [body, status] of [
+        [{error: true, internalError: true, code: 100}, 500],
+        [{error: false, type: "single"}, 200],
+        [{error: false, type: "twopart", setup: "Only setup"}, 200],
+    ]) {
+        await t.test(JSON.stringify(body), async () => {
+            globalThis.fetch = async () => new Response(JSON.stringify(body), {status});
+
+            await assert.rejects(jokeApiClient.getRandomJoke("Any"), /Joke service unavailable/);
+        });
+    }
 });
 
 test("Dog CEO returns a random image URL", async () => {

@@ -50,7 +50,7 @@ telegramWebhookRouter.post("/webhook", async (c) => {
     } else if (command === "/weather") {
         executeUseCase(getWeatherUseCase, {chatId, city: parts.slice(1).join(" ")});
     } else if (command === "/joke") {
-        executeUseCase(jokeUseCase, {chatId});
+        executeUseCase(jokeUseCase, {chatId, category: parts[1]});
     } else if (command === "/dog") {
         executeUseCase(dogUseCase, {chatId});
     } else {

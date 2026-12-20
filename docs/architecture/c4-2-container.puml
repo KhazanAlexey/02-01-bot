@@ -10,7 +10,7 @@ Person(user, "Пользователь Telegram", "Пишет боту кома�
 System_Ext(telegram, "Telegram", "Мессенджер и Bot API")
 System_Ext(frankfurter, "Frankfurter", "REST API курсов валют, api.frankfurter.dev")
 System_Ext(weather_api, "WeatherAPI.com", "REST API текущей погоды, api.weatherapi.com")
-System_Ext(joke_api, "icanhazdadjoke", "REST API случайных шуток, icanhazdadjoke.com")
+System_Ext(joke_api, "JokeAPI", "REST API случайных шуток, v2.jokeapi.dev")
 System_Ext(dog_api, "Dog CEO", "REST API фотографий собак, dog.ceo")
 
 ' Контейнер один: бот не хранит данные, базы, очередей и фронтенда нет.
@@ -24,7 +24,7 @@ Rel(telegram, backend, "POST /telegram/webhook с секретным токен�
 Rel(backend, telegram, "setWebhook при старте; sendMessage и sendPhoto для ответов", "JSON/HTTPS")
 Rel(backend, frankfurter, "GET /v2/rate/{from}/{to}", "JSON/HTTPS")
 Rel(backend, weather_api, "GET /v1/current.json?key=…&q=…&lang=ru", "JSON/HTTPS")
-Rel(backend, joke_api, "GET / с Accept: application/json", "JSON/HTTPS")
+Rel(backend, joke_api, "GET /joke/{категория}?safe-mode", "JSON/HTTPS")
 Rel(backend, dog_api, "GET /api/breeds/image/random", "JSON/HTTPS")
 
 SHOW_LEGEND()

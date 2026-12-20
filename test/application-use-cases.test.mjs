@@ -84,21 +84,57 @@ test("default response lists all useful commands but not start", async () => {
         "Рад буду помочь, выбери команду:\n"
             + "/convert <сумма> <из валюты> <в валюту> — конвертация, например /convert 100 USD EUR\n"
             + "/weather <город> — погода сейчас, например /weather Минск\n"
-            + "/joke — случайная шутка\n"
+            + "/joke [категория] — случайная шутка, например /joke Programming\n"
             + "/dog — случайная фотография собаки",
     );
     assert.doesNotMatch(sentMessages[0].text, /\/start/);
 });
 
-test("joke sends a random joke returned by the provider", async () => {
-    jokeApiClient.getRandomJoke = async () => "Why did the scarecrow win an award?";
+test("joke asks for Any category by default and sends a single-part joke", async () => {
+    let requestedCategory;
+    jokeApiClient.getRandomJoke = async (category) => {
+        requestedCategory = category;
+        return {text: "Why did the scarecrow win an award?"};
+    };
 
     await jokeUseCase.execute({chatId: 15});
 
+    assert.equal(requestedCategory, "Any");
     assert.deepEqual(sentMessages, [{
         chatId: 15,
         text: "😂 Why did the scarecrow win an award?",
     }]);
+});
+
+test("joke passes the requested category and sends a two-part joke", async () => {
+    let requestedCategory;
+    jokeApiClient.getRandomJoke = async (category) => {
+        requestedCategory = category;
+        return {text: "Why do programmers prefer dark mode?", punchline: "Because light attracts bugs."};
+    };
+
+    await jokeUseCase.execute({chatId: 15, category: "Programming"});
+
+    assert.equal(requestedCategory, "Programming");
+    assert.equal(
+        sentMessages[0].text,
+        "😂 Why do programmers prefer dark mode?\n\nBecause light attracts bugs.",
+    );
+});
+
+test("joke reports a category without jokes and lists available categories", async () => {
+    jokeApiClient.getRandomJoke = async () => {
+        const error = new Error("Joke not found");
+        error.code = "JOKE_NOT_FOUND";
+        throw error;
+    };
+
+    await jokeUseCase.execute({chatId: 15, category: "Foo"});
+
+    assert.equal(
+        sentMessages[0].text,
+        "🤷 Не нашёл шуток в категории «Foo». Доступные категории: Any, Misc, Programming, Pun, Spooky, Christmas.",
+    );
 });
 
 test("joke reports provider unavailability", async () => {
@@ -112,7 +148,7 @@ test("joke reports provider unavailability", async () => {
 });
 
 test("joke does not misreport a Telegram send failure as provider unavailability", async () => {
-    jokeApiClient.getRandomJoke = async () => "A joke";
+    jokeApiClient.getRandomJoke = async () => ({text: "A joke"});
     telegramApiClient.sendMessage = async () => {
         throw new Error("Telegram unavailable");
     };
