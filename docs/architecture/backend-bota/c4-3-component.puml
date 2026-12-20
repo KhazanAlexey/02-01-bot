@@ -8,12 +8,14 @@ LAYOUT_TOP_DOWN()
 System_Ext(telegram, "Telegram", "Мессенджер и Bot API")
 System_Ext(frankfurter, "Frankfurter", "REST API курсов валют")
 System_Ext(weather_api, "WeatherAPI.com", "REST API текущей погоды")
+System_Ext(joke_api, "icanhazdadjoke", "REST API случайных шуток")
+System_Ext(dog_api, "Dog CEO", "REST API фотографий собак")
 
 ' Детальные связи use case → presenter / adapter показаны на сценарных C3-диаграммах рядом с этим файлом.
 Container_Boundary(backend, "Backend бота — Node.js >=20, Hono 4") {
     Boundary(webhook_mod, "Приём вебхука", "Module") {
         Component(entry_point, "Точка входа", "Node.js ES Module, @hono/node-server", "src/index.mjs: запускает HTTP-сервер и регистрирует вебхук в Telegram")
-        Component(http_app, "HTTP-приложение", "Hono App", "src/presentation/http-app.mjs: монтирует роутеры под /telegram, отвечает 404 и 500")
+        Component(http_app, "HTTP-приложение", "Hono App", "src/presentation/http-app.mjs: отвечает на GET /health, монтирует роутеры под /telegram, отвечает 404 и 500")
         Component(webhook_router, "Роутер вебхука Telegram", "Hono Router", "src/presentation/telegram-webhook-router.mjs: проверяет секрет, разбирает Update и аргументы команды, запускает use case без await")
     }
 
@@ -21,26 +23,46 @@ Container_Boundary(backend, "Backend бота — Node.js >=20, Hono 4") {
         Component(start_use_case, "Start Greeting Use Case", "JavaScript Module (object literal)", "Отправляет приветствие пользователю")
         Component(convert_use_case, "Convert Currency Use Case", "JavaScript Module (object literal)", "Проверяет сумму и коды валют, получает курс и выбирает ответ: результат, неизвестная валюта, сервис недоступен")
         Component(weather_use_case, "Get Weather Use Case", "JavaScript Module (object literal)", "Проверяет город, получает погоду и выбирает ответ: погода, город не найден, сервис недоступен")
+        Component(joke_use_case, "Joke Use Case", "JavaScript Module (object literal)", "Получает случайную шутку и отправляет её или сообщение о недоступности сервиса")
+        Component(dog_use_case, "Dog Use Case", "JavaScript Module (object literal)", "Получает URL случайной фотографии собаки и отправляет фото или сообщение о недоступности сервиса")
         Component(hint_use_case, "Unrecognized Message Use Case", "JavaScript Module (object literal)", "Отвечает на непонятное сообщение списком команд")
     }
 
     Boundary(presenters_mod, "Формирование ответов", "Module") {
-        Component(start_presenter, "Start Greeting Presenter", "JavaScript Module (object literal)", "Текст приветствия с именем и примерами /convert и /weather")
+        Component(start_presenter, "Start Greeting Presenter", "JavaScript Module (object literal)", "Текст приветствия с именем и примерами /convert, /weather, /joke и /dog")
         Component(convert_presenter, "Convert Currency Presenter", "JavaScript Module (object literal)", "Тексты результата конвертации, ошибок и подсказки формата")
         Component(weather_presenter, "Get Weather Presenter", "JavaScript Module (object literal)", "Тексты погоды, ошибок и подсказки формата")
-        Component(hint_presenter, "Unrecognized Message Presenter", "JavaScript Module (object literal)", "Текст «Рад буду помочь, выбери команду» со списком /convert и /weather")
+        Component(joke_presenter, "Joke Presenter", "JavaScript Module (object literal)", "Тексты случайной шутки и недоступности сервиса")
+        Component(dog_presenter, "Dog Presenter", "JavaScript Module (object literal)", "Подпись к фотографии собаки и текст недоступности сервиса")
+        Component(hint_presenter, "Unrecognized Message Presenter", "JavaScript Module (object literal)", "Текст «Рад буду помочь, выбери команду» со списком /convert, /weather, /joke и /dog")
     }
 
     Boundary(adapters_mod, "Интеграции", "Module") {
-        Component(telegram_client, "Telegram API Client", "JavaScript Module, fetch", "Вызывает Bot API (setWebhook, sendMessage), бросает Error при ok: false")
+        Component(telegram_client, "Telegram API Client", "JavaScript Module, fetch", "Вызывает Bot API (setWebhook, sendMessage, sendPhoto), бросает Error при ok: false")
         Component(frankfurter_client, "Frankfurter API Client", "JavaScript Module, fetch", "Возвращает {date, rate}; при HTTP 422 бросает Error с code UNKNOWN_CURRENCY")
         Component(weather_client, "Weather API Client", "JavaScript Module, fetch", "Возвращает плоский объект погоды; при коде 1006 бросает Error с code CITY_NOT_FOUND")
+        Component(joke_client, "Joke API Client", "JavaScript Module, fetch", "Возвращает строку шутки; скрывает ошибки провайдера за Error")
+        Component(dog_client, "Dog API Client", "JavaScript Module, fetch", "Возвращает проверенный HTTP(S) URL фотографии; скрывает ошибки провайдера за Error")
     }
 
     Boundary(config_mod, "Конфигурация среды", "Module") {
         Component(config, "Конфигурация", "Node.js ES Module", "src/config.mjs: проверяет обязательные переменные окружения и предоставляет URL, секреты и порт")
     }
 }
+
+' Явно удерживаем слои сверху вниз: без подсказок Graphviz растягивает обзор в одну строку.
+Lay_D(webhook_mod, use_cases_mod)
+Lay_D(use_cases_mod, presenters_mod)
+Lay_R(presenters_mod, adapters_mod)
+Lay_R(adapters_mod, config_mod)
+Lay_D(start_use_case, joke_use_case)
+Lay_D(convert_use_case, dog_use_case)
+Lay_D(weather_use_case, hint_use_case)
+Lay_D(start_presenter, joke_presenter)
+Lay_D(convert_presenter, dog_presenter)
+Lay_D(weather_presenter, hint_presenter)
+Lay_D(frankfurter_client, joke_client)
+Lay_D(weather_client, dog_client)
 
 Rel(telegram, http_app, "POST /telegram/webhook", "JSON/HTTPS")
 Rel(entry_point, http_app, "Передаёт httpApp.fetch в serve()")
@@ -49,17 +71,22 @@ Rel(http_app, webhook_router, "route('/telegram')")
 Rel(webhook_router, start_use_case, "/start")
 Rel(webhook_router, convert_use_case, "/convert")
 Rel(webhook_router, weather_use_case, "/weather")
+Rel(webhook_router, joke_use_case, "/joke")
+Rel(webhook_router, dog_use_case, "/dog")
 Rel(webhook_router, hint_use_case, "Иначе")
 
 Rel(entry_point, telegram_client, "setWebhook(url, secret)")
 Rel(frankfurter_client, frankfurter, "GET /v2/rate/{from}/{to}", "JSON/HTTPS")
 Rel(weather_client, weather_api, "GET /v1/current.json", "JSON/HTTPS")
-Rel(telegram_client, telegram, "setWebhook, sendMessage", "JSON/HTTPS")
+Rel(joke_client, joke_api, "GET /", "JSON/HTTPS")
+Rel(dog_client, dog_api, "GET /api/breeds/image/random", "JSON/HTTPS")
+Rel(telegram_client, telegram, "setWebhook, sendMessage, sendPhoto", "JSON/HTTPS")
 
 Rel(entry_point, config, "Читает PUBLIC_URL, WEBHOOK_SECRET и PORT")
 Rel(webhook_router, config, "Проверяет WEBHOOK_SECRET")
 Rel(telegram_client, config, "Читает TELEGRAM_TOKEN")
 Rel(weather_client, config, "Читает WEATHER_API_KEY")
+Rel(joke_client, config, "Читает PUBLIC_URL для User-Agent")
 
 SHOW_LEGEND()
 @enduml

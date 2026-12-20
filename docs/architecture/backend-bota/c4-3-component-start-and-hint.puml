@@ -18,12 +18,12 @@ Container_Boundary(backend, "Backend бота — Node.js >=20, Hono 4") {
     }
 
     Boundary(presenters_mod, "Формирование ответов", "Module") {
-        Component(start_presenter, "Start Greeting Presenter", "JavaScript Module (object literal)", "Текст приветствия с именем и примерами /convert и /weather")
-        Component(hint_presenter, "Unrecognized Message Presenter", "JavaScript Module (object literal)", "Текст «Рад буду помочь, выбери команду» со списком /convert и /weather")
+        Component(start_presenter, "Start Greeting Presenter", "JavaScript Module (object literal)", "Текст приветствия с именем и примерами /convert, /weather, /joke и /dog")
+        Component(hint_presenter, "Unrecognized Message Presenter", "JavaScript Module (object literal)", "Текст «Рад буду помочь, выбери команду» со списком /convert, /weather, /joke и /dog")
     }
 
     Boundary(adapters_mod, "Интеграции", "Module") {
-        Component(telegram_client, "Telegram API Client", "JavaScript Module, fetch", "Вызывает Bot API (setWebhook, sendMessage), бросает Error при ok: false")
+        Component(telegram_client, "Telegram API Client", "JavaScript Module, fetch", "Вызывает Bot API (setWebhook, sendMessage, sendPhoto), бросает Error при ok: false")
     }
 }
 

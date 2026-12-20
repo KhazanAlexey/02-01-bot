@@ -1,23 +1,27 @@
 @startuml C4_Context
 !include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
 
-title System Context Diagram — Telegram-бот: конвертер валют и погода
+title System Context Diagram — Telegram-бот: полезные команды и развлечения
 
 LAYOUT_TOP_DOWN()
 
-Person(user, "Пользователь Telegram", "Пишет боту в личных сообщениях или в группе: просит пересчитать сумму между валютами или узнать погоду в городе")
+Person(user, "Пользователь Telegram", "Пишет боту в личных сообщениях или в группе: конвертирует валюты, узнаёт погоду, запрашивает шутку или фотографию собаки")
 
-System(bot, "Telegram-бот", "Приветствует пользователя, конвертирует валюты по актуальному курсу, показывает текущую погоду и подсказывает доступные команды")
+System(bot, "Telegram-бот", "Приветствует пользователя, конвертирует валюты, показывает текущую погоду, присылает случайные шутки и фотографии собак и подсказывает доступные команды")
 
 System_Ext(telegram, "Telegram", "Мессенджер: доставляет сообщения пользователя боту и ответы бота пользователю")
 System_Ext(frankfurter, "Frankfurter", "Бесплатный сервис актуальных курсов валют")
 System_Ext(weather_api, "WeatherAPI.com", "Сервис погодных данных, доступ по персональному API-ключу")
+System_Ext(joke_api, "icanhazdadjoke", "Бесплатный сервис случайных текстовых шуток")
+System_Ext(dog_api, "Dog CEO", "Бесплатный сервис случайных фотографий собак")
 
 Rel(user, telegram, "Отправляет команды и читает ответы")
 Rel(telegram, bot, "Передаёт новые сообщения пользователя", "Webhook, HTTPS")
 Rel(bot, telegram, "Регистрирует вебхук и отправляет ответы", "Bot API, HTTPS")
 Rel(bot, frankfurter, "Запрашивает курс одной валюты к другой", "REST, HTTPS")
 Rel(bot, weather_api, "Запрашивает текущую погоду в городе", "REST, HTTPS")
+Rel(bot, joke_api, "Запрашивает случайную шутку", "REST, HTTPS")
+Rel(bot, dog_api, "Запрашивает URL случайной фотографии собаки", "REST, HTTPS")
 
 SHOW_LEGEND()
 @enduml

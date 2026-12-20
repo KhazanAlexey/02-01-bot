@@ -1,0 +1,48 @@
+@startuml C4_Component_BackendBota_JokeAndDog
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+title Component Diagram — Backend бота: /joke и /dog
+
+LAYOUT_TOP_DOWN()
+
+System_Ext(telegram, "Telegram", "Мессенджер и Bot API")
+System_Ext(joke_api, "icanhazdadjoke", "REST API случайных шуток")
+System_Ext(dog_api, "Dog CEO", "REST API фотографий собак")
+
+Container_Boundary(backend, "Backend бота — Node.js >=20, Hono 4") {
+    Boundary(webhook_mod, "Приём вебхука", "Module") {
+        Component(webhook_router, "Роутер вебхука Telegram", "Hono Router", "src/presentation/telegram-webhook-router.mjs: проверяет секрет, разбирает Update и аргументы команды, запускает use case без await")
+    }
+
+    Boundary(use_cases_mod, "Сценарии команд", "Module") {
+        Component(joke_use_case, "Joke Use Case", "JavaScript Module (object literal)", "Получает случайную шутку и отправляет её или сообщение о недоступности сервиса")
+        Component(dog_use_case, "Dog Use Case", "JavaScript Module (object literal)", "Получает URL случайной фотографии собаки и отправляет фото или сообщение о недоступности сервиса")
+    }
+
+    Boundary(presenters_mod, "Формирование ответов", "Module") {
+        Component(joke_presenter, "Joke Presenter", "JavaScript Module (object literal)", "Тексты случайной шутки и недоступности сервиса")
+        Component(dog_presenter, "Dog Presenter", "JavaScript Module (object literal)", "Подпись к фотографии собаки и текст недоступности сервиса")
+    }
+
+    Boundary(adapters_mod, "Интеграции", "Module") {
+        Component(telegram_client, "Telegram API Client", "JavaScript Module, fetch", "Вызывает Bot API (setWebhook, sendMessage, sendPhoto), бросает Error при ok: false")
+        Component(joke_client, "Joke API Client", "JavaScript Module, fetch", "Возвращает строку шутки; скрывает ошибки провайдера за Error")
+        Component(dog_client, "Dog API Client", "JavaScript Module, fetch", "Возвращает проверенный HTTP(S) URL фотографии; скрывает ошибки провайдера за Error")
+    }
+}
+
+Rel(telegram, webhook_router, "POST /telegram/webhook", "JSON/HTTPS")
+Rel(webhook_router, joke_use_case, "/joke → execute({chatId})")
+Rel(webhook_router, dog_use_case, "/dog → execute({chatId})")
+Rel(joke_use_case, joke_presenter, "joke / jokeUnavailable")
+Rel(dog_use_case, dog_presenter, "dog / dogUnavailable")
+Rel(joke_use_case, joke_client, "getRandomJoke()")
+Rel(dog_use_case, dog_client, "getRandomImage()")
+Rel(joke_use_case, telegram_client, "sendMessage(chatId, text)")
+Rel(dog_use_case, telegram_client, "sendPhoto при успехе; sendMessage при ошибке")
+Rel(joke_client, joke_api, "GET /", "JSON/HTTPS")
+Rel(dog_client, dog_api, "GET /api/breeds/image/random", "JSON/HTTPS")
+Rel(telegram_client, telegram, "sendMessage, sendPhoto", "JSON/HTTPS")
+
+SHOW_LEGEND()
+@enduml

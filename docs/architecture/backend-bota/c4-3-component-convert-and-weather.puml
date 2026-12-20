@@ -25,7 +25,7 @@ Container_Boundary(backend, "Backend бота — Node.js >=20, Hono 4") {
     }
 
     Boundary(adapters_mod, "Интеграции", "Module") {
-        Component(telegram_client, "Telegram API Client", "JavaScript Module, fetch", "Вызывает Bot API (setWebhook, sendMessage), бросает Error при ok: false")
+        Component(telegram_client, "Telegram API Client", "JavaScript Module, fetch", "Вызывает Bot API (setWebhook, sendMessage, sendPhoto), бросает Error при ok: false")
         Component(frankfurter_client, "Frankfurter API Client", "JavaScript Module, fetch", "Возвращает {date, rate}; при HTTP 422 бросает Error с code UNKNOWN_CURRENCY")
         Component(weather_client, "Weather API Client", "JavaScript Module, fetch", "Возвращает плоский объект погоды; при коде 1006 бросает Error с code CITY_NOT_FOUND")
     }
