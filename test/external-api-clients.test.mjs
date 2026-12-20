@@ -8,6 +8,9 @@ process.env.WEATHER_API_KEY = "weather key";
 
 const {frankfurterApiClient} = await import("../src/adapters/frankfurter-api-client.mjs");
 const {weatherApiClient} = await import("../src/adapters/weather-api-client.mjs");
+const {jokeApiClient} = await import("../src/adapters/joke-api-client.mjs");
+const {dogApiClient} = await import("../src/adapters/dog-api-client.mjs");
+const {telegramApiClient} = await import("../src/adapters/telegram-api-client.mjs");
 
 const originalFetch = globalThis.fetch;
 
@@ -36,6 +39,77 @@ test("Frankfurter returns the documented rate and normalizes currency codes", as
         quote: "EUR",
         rate: 0.89318,
     });
+});
+
+test("icanhazdadjoke requests JSON with an identifying user agent and returns the joke", async () => {
+    let request;
+    globalThis.fetch = async (url, options) => {
+        request = {url, options};
+        return new Response(JSON.stringify({
+            id: "R7UfaahVfFd",
+            joke: "My dog used to chase people on a bike.",
+            status: 200,
+        }), {status: 200});
+    };
+
+    const result = await jokeApiClient.getRandomJoke();
+
+    assert.equal(request.url, "https://icanhazdadjoke.com/");
+    assert.deepEqual(request.options.headers, {
+        Accept: "application/json",
+        "User-Agent": "02-01-bot (https://example.test)",
+    });
+    assert.equal(result, "My dog used to chase people on a bike.");
+});
+
+test("icanhazdadjoke rejects malformed successful responses", async () => {
+    globalThis.fetch = async () => new Response(JSON.stringify({status: 200}), {status: 200});
+
+    await assert.rejects(jokeApiClient.getRandomJoke(), /Joke service unavailable/);
+});
+
+test("Dog CEO returns a random image URL", async () => {
+    let requestedUrl;
+    globalThis.fetch = async (url) => {
+        requestedUrl = url;
+        return new Response(JSON.stringify({
+            message: "https://images.dog.ceo/breeds/retriever-golden/example.jpg",
+            status: "success",
+        }), {status: 200});
+    };
+
+    const result = await dogApiClient.getRandomImage();
+
+    assert.equal(requestedUrl, "https://dog.ceo/api/breeds/image/random");
+    assert.equal(result, "https://images.dog.ceo/breeds/retriever-golden/example.jpg");
+});
+
+test("Dog CEO rejects malformed successful responses", async () => {
+    globalThis.fetch = async () => new Response(JSON.stringify({
+        message: "not a URL",
+        status: "success",
+    }), {status: 200});
+
+    await assert.rejects(dogApiClient.getRandomImage(), /Dog service unavailable/);
+});
+
+test("Telegram sends a photo by public URL with a caption", async () => {
+    let request;
+    globalThis.fetch = async (url, options) => {
+        request = {url, options};
+        return new Response(JSON.stringify({ok: true, result: {message_id: 1}}), {status: 200});
+    };
+
+    const result = await telegramApiClient.sendPhoto(17, "https://example.test/dog.jpg", "A dog");
+
+    assert.equal(request.url, "https://api.telegram.org/bottest-telegram-token/sendPhoto");
+    assert.equal(request.options.method, "POST");
+    assert.deepEqual(JSON.parse(request.options.body), {
+        chat_id: 17,
+        photo: "https://example.test/dog.jpg",
+        caption: "A dog",
+    });
+    assert.deepEqual(result, {message_id: 1});
 });
 
 test("Frankfurter identifies an unknown currency", async () => {

@@ -3,6 +3,8 @@ import {convertCurrencyUseCase} from "../application/convert-currency-use-case.m
 import {startGreetingUseCase} from "../application/start-greeting-use-case.mjs";
 import {unrecognizedMessageUseCase} from "../application/unrecognized-message-use-case.mjs";
 import {getWeatherUseCase} from "../application/get-weather-use-case.mjs";
+import {jokeUseCase} from "../application/joke-use-case.mjs";
+import {dogUseCase} from "../application/dog-use-case.mjs";
 import {config} from "../config.mjs";
 
 // Монтируется в httpApp под /telegram, поэтому итоговый маршрут — POST /telegram/webhook
@@ -47,6 +49,10 @@ telegramWebhookRouter.post("/webhook", async (c) => {
         executeUseCase(convertCurrencyUseCase, {chatId, ...parseConvertInput(parts)});
     } else if (command === "/weather") {
         executeUseCase(getWeatherUseCase, {chatId, city: parts.slice(1).join(" ")});
+    } else if (command === "/joke") {
+        executeUseCase(jokeUseCase, {chatId});
+    } else if (command === "/dog") {
+        executeUseCase(dogUseCase, {chatId});
     } else {
         executeUseCase(unrecognizedMessageUseCase, {chatId});
     }

@@ -9,39 +9,56 @@ process.env.WEATHER_API_KEY = "test-weather-api-key";
 const {telegramApiClient} = await import("../src/adapters/telegram-api-client.mjs");
 const {frankfurterApiClient} = await import("../src/adapters/frankfurter-api-client.mjs");
 const {weatherApiClient} = await import("../src/adapters/weather-api-client.mjs");
+const {jokeApiClient} = await import("../src/adapters/joke-api-client.mjs");
+const {dogApiClient} = await import("../src/adapters/dog-api-client.mjs");
 const {startGreetingUseCase} = await import("../src/application/start-greeting-use-case.mjs");
 const {convertCurrencyUseCase} = await import("../src/application/convert-currency-use-case.mjs");
 const {getWeatherUseCase} = await import("../src/application/get-weather-use-case.mjs");
+const {jokeUseCase} = await import("../src/application/joke-use-case.mjs");
+const {dogUseCase} = await import("../src/application/dog-use-case.mjs");
 const {unrecognizedMessageUseCase} = await import("../src/application/unrecognized-message-use-case.mjs");
 
 const originalSendMessage = telegramApiClient.sendMessage;
+const originalSendPhoto = telegramApiClient.sendPhoto;
 const originalGetRate = frankfurterApiClient.getRate;
 const originalGetCurrentWeather = weatherApiClient.getCurrentWeather;
+const originalGetRandomJoke = jokeApiClient.getRandomJoke;
+const originalGetRandomImage = dogApiClient.getRandomImage;
 
 let sentMessages;
+let sentPhotos;
 
 test.beforeEach(() => {
     sentMessages = [];
     telegramApiClient.sendMessage = async (chatId, text) => {
         sentMessages.push({chatId, text});
     };
+    sentPhotos = [];
+    telegramApiClient.sendPhoto = async (chatId, photo, caption) => {
+        sentPhotos.push({chatId, photo, caption});
+    };
 });
 
 test.afterEach(() => {
     telegramApiClient.sendMessage = originalSendMessage;
+    telegramApiClient.sendPhoto = originalSendPhoto;
     frankfurterApiClient.getRate = originalGetRate;
     weatherApiClient.getCurrentWeather = originalGetCurrentWeather;
+    jokeApiClient.getRandomJoke = originalGetRandomJoke;
+    dogApiClient.getRandomImage = originalGetRandomImage;
 });
 
-test("start greets a named user and shows both commands", async () => {
+test("start greets a named user and shows all commands", async () => {
     await startGreetingUseCase.execute({chatId: 7, firstName: "Аня"});
 
     assert.deepEqual(sentMessages, [{
         chatId: 7,
-        text: "👋 Привет, Аня! Я умею конвертировать валюты и показывать погоду.\n"
+        text: "👋 Привет, Аня! Я умею конвертировать валюты, показывать погоду, шутить и присылать собак.\n"
             + "Попробуй, например:\n"
             + "/convert 100 USD EUR\n"
-            + "/weather Минск",
+            + "/weather Минск\n"
+            + "/joke\n"
+            + "/dog",
     }]);
 });
 
@@ -50,23 +67,90 @@ test("start omits the name cleanly when Telegram has none", async () => {
 
     assert.equal(
         sentMessages[0].text,
-        "👋 Привет! Я умею конвертировать валюты и показывать погоду.\n"
+        "👋 Привет! Я умею конвертировать валюты, показывать погоду, шутить и присылать собак.\n"
             + "Попробуй, например:\n"
             + "/convert 100 USD EUR\n"
-            + "/weather Минск",
+            + "/weather Минск\n"
+            + "/joke\n"
+            + "/dog",
     );
 });
 
-test("default response lists convert and weather but not start", async () => {
+test("default response lists all useful commands but not start", async () => {
     await unrecognizedMessageUseCase.execute({chatId: 9});
 
     assert.equal(
         sentMessages[0].text,
         "Рад буду помочь, выбери команду:\n"
             + "/convert <сумма> <из валюты> <в валюту> — конвертация, например /convert 100 USD EUR\n"
-            + "/weather <город> — погода сейчас, например /weather Минск",
+            + "/weather <город> — погода сейчас, например /weather Минск\n"
+            + "/joke — случайная шутка\n"
+            + "/dog — случайная фотография собаки",
     );
     assert.doesNotMatch(sentMessages[0].text, /\/start/);
+});
+
+test("joke sends a random joke returned by the provider", async () => {
+    jokeApiClient.getRandomJoke = async () => "Why did the scarecrow win an award?";
+
+    await jokeUseCase.execute({chatId: 15});
+
+    assert.deepEqual(sentMessages, [{
+        chatId: 15,
+        text: "😂 Why did the scarecrow win an award?",
+    }]);
+});
+
+test("joke reports provider unavailability", async () => {
+    jokeApiClient.getRandomJoke = async () => {
+        throw new Error("network down");
+    };
+
+    await jokeUseCase.execute({chatId: 15});
+
+    assert.equal(sentMessages[0].text, "⚠️ Не получилось найти шутку, попробуй позже.");
+});
+
+test("joke does not misreport a Telegram send failure as provider unavailability", async () => {
+    jokeApiClient.getRandomJoke = async () => "A joke";
+    telegramApiClient.sendMessage = async () => {
+        throw new Error("Telegram unavailable");
+    };
+
+    await assert.rejects(jokeUseCase.execute({chatId: 15}), /Telegram unavailable/);
+});
+
+test("dog sends a random image as a Telegram photo", async () => {
+    dogApiClient.getRandomImage = async () => "https://images.example.test/dog.jpg";
+
+    await dogUseCase.execute({chatId: 17});
+
+    assert.deepEqual(sentPhotos, [{
+        chatId: 17,
+        photo: "https://images.example.test/dog.jpg",
+        caption: "🐶 Вот твоя случайная собака!",
+    }]);
+});
+
+test("dog reports provider unavailability", async () => {
+    dogApiClient.getRandomImage = async () => {
+        throw new Error("network down");
+    };
+
+    await dogUseCase.execute({chatId: 17});
+
+    assert.equal(sentMessages[0].text, "⚠️ Не получилось найти собаку, попробуй позже.");
+    assert.deepEqual(sentPhotos, []);
+});
+
+test("dog does not misreport a Telegram send failure as provider unavailability", async () => {
+    dogApiClient.getRandomImage = async () => "https://images.example.test/dog.jpg";
+    telegramApiClient.sendPhoto = async () => {
+        throw new Error("Telegram unavailable");
+    };
+
+    await assert.rejects(dogUseCase.execute({chatId: 17}), /Telegram unavailable/);
+    assert.deepEqual(sentMessages, []);
 });
 
 test("convert receives a parsed amount and normalizes currency casing", async () => {

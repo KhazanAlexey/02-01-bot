@@ -9,6 +9,8 @@ process.env.WEATHER_API_KEY = "test-weather-api-key";
 const {startGreetingUseCase} = await import("../src/application/start-greeting-use-case.mjs");
 const {convertCurrencyUseCase} = await import("../src/application/convert-currency-use-case.mjs");
 const {getWeatherUseCase} = await import("../src/application/get-weather-use-case.mjs");
+const {jokeUseCase} = await import("../src/application/joke-use-case.mjs");
+const {dogUseCase} = await import("../src/application/dog-use-case.mjs");
 const {unrecognizedMessageUseCase} = await import("../src/application/unrecognized-message-use-case.mjs");
 const {httpApp} = await import("../src/presentation/http-app.mjs");
 
@@ -16,6 +18,8 @@ const useCases = {
     start: startGreetingUseCase,
     convert: convertCurrencyUseCase,
     weather: getWeatherUseCase,
+    joke: jokeUseCase,
+    dog: dogUseCase,
     unrecognized: unrecognizedMessageUseCase,
 };
 const originalExecuteMethods = Object.fromEntries(
@@ -104,6 +108,17 @@ test("routes weather and keeps every word in the city name", async () => {
         input: {chatId: 3, city: "New York"},
     }]);
 });
+
+for (const [text, name] of [
+    ["/Joke@MyBot", "joke"],
+    ["/DOG@MyBot", "dog"],
+]) {
+    test(`routes ${text} without arguments`, async () => {
+        await postUpdate({message: {chat: {id: 4}, text}});
+
+        assert.deepEqual(calls, [{name, input: {chatId: 4}}]);
+    });
+}
 
 test("routes ordinary text, unknown commands, and non-text messages to help", async (t) => {
     for (const message of [
